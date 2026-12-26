@@ -42,7 +42,7 @@
   /* ── layout ── */
   .wrap{max-width:1060px;margin:0 auto;padding:12px 14px;}
   .grid{display:grid;grid-template-columns:252px 1fr;gap:12px;align-items:start;}
-  @media(max-width:860px){.grid{grid-template-columns:1fr;}}
+  @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr);}} /* minmax(0,…): wide equations scroll in their own box, not the page */
 
   /* ── controls ── */
   .controls{display:flex;flex-direction:column;gap:8px;}
@@ -523,7 +523,7 @@ function updateTerrainUI(){
     const vd=$('vDrop'); if(vd) vd.textContent=mm;
   }
 }
-$('terrain').querySelectorAll('button').forEach(b=>b.addEventListener('click',updateTerrainUI));
+$('terrain').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{updateTerrainUI();recompute();}));
 const hftEl=$('huckFt');
 if(hftEl) hftEl.addEventListener('input',e=>{
   S.huckFt=parseFloat(e.target.value);
@@ -539,7 +539,10 @@ $('mtdOn').addEventListener('change',e=>{
   recompute();
 });
 $('autoTune').addEventListener('change',e=>{
-  S.autoTune=e.target.checked; recompute();
+  S.autoTune=e.target.checked;
+  // going manual: start from what the sliders show
+  if(!S.autoTune){ S.fmtd=parseFloat($('fmtd').value); S.zmtd=parseFloat($('zmtd').value); }
+  recompute();
 });
 $('reset').addEventListener('click',()=>{
   Object.assign(S,JSON.parse(JSON.stringify(DEFAULTS)));
@@ -797,15 +800,15 @@ function tmdTransfer(){
 function springCurve(type){
   const travel_m=S.travel/1000;
   const kCoil=S.coilRate*1000;
-  const Pa=S.psi*6894.76, Patm=101325, A=0.00090;
-  const Lstroke=travel_m*1.12, nPoly=1.1+S.prog*0.09, p0=Pa+Patm;
+  const Pa=S.psi*6894.76, Patm=101325, A=A_AIR;
+  const Lstroke=travel_m*1.30, nPoly=1.05+S.prog*0.11, p0=Pa+Patm;
   const pts=[];
   for(let i=0;i<=60;i++){
     const s=travel_m*i/60;
     let F;
     if(type==='coil'){ F=kCoil*s; }
     else{
-      const Lc=Math.max(Lstroke-s, travel_m*0.06);
+      const Lc=Math.max(Lstroke-s, travel_m*0.04);
       F=(p0*Math.pow(Lstroke/Lc,nPoly)-Patm)*A;
     }
     pts.push({s:s*1000, F:F});
@@ -818,7 +821,7 @@ function springCurve(type){
    ============================================================ */
 const C = {
   coil:'#ff6a3d', air:'#36c6ff', mtd:'#b388ff', sled:'#f4d35e',
-  grid:'#222a33', axis:'#5d6b78', ink:'#e8edf2', dim:'#9aa7b4', good:'#39d98a'
+  grid:'#222a33', axis:'#5d6b78', ink:'#e8edf2', dim:'#9aa7b4', good:'#39d98a', warn:'#ffb454', bad:'#ff5d6c'
 };
 function dpiCanvas(cv,h){
   const dpr=window.devicePixelRatio||1;
